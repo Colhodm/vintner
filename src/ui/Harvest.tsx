@@ -1,0 +1,154 @@
+import { useMemo, useState } from 'react';
+import { dow, dowLong } from '../engine/calendar';
+import { CREW, NIGHT_PICK_COST, freeTanks } from '../engine/game';
+import type { GameState } from '../engine/types';
+import { daysToReady, expectedTons, isAtRisk, isReady, ph, projectPick, shortVarietal } from '../engine/vineyard';
+import { blockCondition, priorityBlock } from './advice';
+import { IconBack } from './icons';
+
+const riskColor = { 'LOW RISK': '#9FC08A', 'MEDIUM RISK': '#F0C46A', 'HIGH RISK': '#E9A47A' };
+
+export function Harvest({ s, blockId, onBack, onSelect, onSchedule, onCancel }: { s: GameState; blockId: string | null; onBack: () => void; onSelect: (id: string) => void; onSchedule: (id: string, offset: number, night: boolean) => void; onCancel: (id: string) => void }) {
+  const b = s.blocks.find((x) => x.id === blockId) ?? priorityBlock(s) ?? s.blocks[0];
+  const ripening = b.status === 'ripening';
+  const [night, setNight] = useState(b.night);
+  const baseOffsets = [0, 4, 8];
+  const best = useMemo(() => {
+    if (!ripening) return 0;
+    const opts = baseOffsets.map((o) => projectPick(s, b, o, true));
+    return opts.reduce((a, o) => (o.mid > a.mid ? o : a)).offset;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s, b.id]);
+  const [sel, setSel] = useState<number>(b.pickDay != null ? b.pickDay - s.day : best);
+  const offsets = baseOffsets.includes(sel) ? baseOffsets : [...baseOffsets, sel].sort((a, c) => a - c);
+  const opts = ripening ? offsets.map((o) => projectPick(s, b, o, night)) : [];
+  const scheduled = b.pickDay != null ? b.pickDay - s.day : null;
+  const crewBusy = s.blocks.filter((x) => x.id !== b.id && x.pickDay != null).map((x) => `${x.short} ${dow(x.pickDay!)}`);
+  const d = daysToReady(s, b);
+  const tanks = freeTanks(s);
+  const ripeList = s.blocks.filter((x) => x.status === 'ripening' || x.status === 'picked');
+  const pickLabel = sel === 0 ? `today (${dow(s.day)})` : dow(s.day + sel);
+  return (
+    <div className="screen">
+      <div className="screen-pad no-tabs">
+        <div className="row" style={{ height: 44 }}>
+          <button className="link" onClick={onBack}>
+            <IconBack />
+            Estate
+          </button>
+          <span style={{ fontSize: 13, color: 'var(--muted)' }}>
+            Crew of {CREW} · {tanks} tank{tanks === 1 ? '' : 's'} free
+          </span>
+        </div>
+        {ripeList.length > 1 && (
+          <div className="chips">
+            {s.blocks.map((x) => (
+              <button key={x.id} className={`chip${x.id === b.id ? ' on' : ''}`} onClick={() => { onSelect(x.id); setSel(x.pickDay != null ? x.pickDay - s.day : 4); setNight(x.night); }}>
+                <span className="dot" style={{ background: x.status === 'picked' ? '#4E7A2E' : x.pickDay != null ? '#C24A5E' : isAtRisk(x) ? '#E07A3F' : isReady(x) ? '#D9A441' : x.status === 'ripening' ? '#8A8172' : '#3A3128' }} />
+                {x.short}
+              </button>
+            ))}
+          </div>
+        )}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <h1 className="title" style={{ fontSize: 28 }}>{b.name}</h1>
+          <span style={{ fontSize: 13, color: 'var(--muted)' }}>
+            {b.varietal} · {b.acres} ac · ~{Math.round(expectedTons(b))} tons
+          </span>
+        </div>
+        {ripening ? (
+          <>
+            <div className="grid2">
+              <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <span className="lbl">Sugar</span>
+                <span style={{ fontSize: 22, fontWeight: 600 }}>
+                  {b.brix.toFixed(1)} <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 400 }}>Brix {b.brixTrend >= 0 ? '↑' : '↓'}</span>
+                </span>
+              </div>
+              <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <span className="lbl">Acidity</span>
+                <span style={{ fontSize: 22, fontWeight: 600 }}>
+                  {b.acid.toFixed(1)} <span style={{ fontSize: 12, color: b.acid < 5.6 ? 'var(--heat)' : 'var(--muted)', fontWeight: 400 }}>g/L {b.acidTrend <= 0 ? '↓' : '↑'}</span>
+                </span>
+              </div>
+              <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <span className="lbl">pH</span>
+                <span style={{ fontSize: 22, fontWeight: 600, color: ph(b) > 3.8 ? 'var(--heat)' : undefined }}>{ph(b).toFixed(2)}</span>
+              </div>
+              <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <span className="lbl">{b.rot > 0.02 ? 'Rot' : 'Seeds & skins'}</span>
+                {b.rot > 0.02 ? (
+                  <span style={{ fontSize: 22, fontWeight: 600, color: 'var(--heat)' }}>{Math.round(b.rot * 100)}%</span>
+                ) : (
+                  <span style={{ fontSize: 22, fontWeight: 600, color: b.seeds >= 80 ? 'var(--green)' : 'var(--gold-2)' }}>{Math.round(b.seeds)}%</span>
+                )}
+              </div>
+            </div>
+            <span className="lbl">Forecast · tap a day to pick it</span>
+            <div className="forecast">
+              {s.forecast.map((f, i) => {
+                const hot = f.hi >= 95;
+                const wet = f.rainChance >= 50;
+                return (
+                  <button key={f.day} className={`fday${i === sel ? ' sel' : ''}`} style={{ background: hot ? '#2E1C12' : wet ? '#14212A' : undefined }} onClick={() => setSel(i)}>
+                    <span className="d" style={{ color: hot ? 'var(--heat)' : wet ? '#8FB4C7' : undefined }}>{i === 0 ? 'Today' : dow(f.day)}</span>
+                    <span className="o" style={{ background: hot ? '#E07A3F' : wet ? '#6E93A6' : f.hi < 85 || f.rainChance >= 20 ? '#8A8172' : '#D9A441' }} />
+                    <span className="t">{f.hi}°</span>
+                    <span className="r">{f.rainChance >= 20 ? `${f.rainChance}%` : ''}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <span className="lbl" style={{ marginTop: 4 }}>When do you pick?</span>
+            {opts.map((o) => (
+              <button key={o.offset} className={`option${o.offset === sel ? ' sel' : ''}`} onClick={() => setSel(o.offset)}>
+                <span className="row">
+                  <span className="n">{baseOffsets.includes(o.offset) ? o.label : `Pick ${dowLong(s.day + o.offset)}`}</span>
+                  <span className="risk" style={{ color: riskColor[o.risk] }}>{o.risk}</span>
+                </span>
+                <span className="facts">
+                  <span>
+                    Score <b>{o.scoreLo}–{o.scoreHi}</b>
+                  </span>
+                  <span>
+                    Yield <b>{o.yieldLo === o.yieldHi ? o.yieldLo : `${o.yieldLo}–${o.yieldHi}`} t</b>
+                  </span>
+                  <span>{o.style}</span>
+                </span>
+              </button>
+            ))}
+            <label className="toggle">
+              <span>Night pick · +${NIGHT_PICK_COST.toLocaleString()} · cooler fruit</span>
+              <input type="checkbox" checked={night} onChange={(e) => setNight(e.target.checked)} />
+            </label>
+            {crewBusy.length > 0 && <span className="sub">Crew also booked: {crewBusy.join(', ')}. One block per day.</span>}
+            {tanks === 0 && <span className="sub" style={{ color: 'var(--heat)' }}>No free tanks. Press a finished ferment or add a tank in the Cellar first.</span>}
+            <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <button className="btn" onClick={() => onSchedule(b.id, sel, night)} disabled={scheduled === sel && b.night === night}>
+                {scheduled === sel && b.night === night ? `Scheduled · ${pickLabel}${night ? ' night' : ''}` : `${scheduled != null ? 'Reschedule' : 'Schedule pick'} · ${pickLabel}${night ? ' night' : ''}`}
+              </button>
+              {scheduled != null && (
+                <button className="btn ghost small" onClick={() => onCancel(b.id)}>
+                  Cancel the pick
+                </button>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span className="lbl">Status</span>
+            <span style={{ fontSize: 16, fontWeight: 600 }}>{blockCondition(s, b).replace(/^./, (c) => c.toUpperCase())}</span>
+            <span className="sub">
+              {b.status === 'picked'
+                ? `The ${shortVarietal(b.varietal)} is in the winery. Follow it in the Cellar.`
+                : b.status === 'growing'
+                  ? 'Veraison starts in late summer. After that you can watch sugar, acid and seeds ripen here and choose your pick day.'
+                  : 'The vines rest until budbreak in early March.'}
+            </span>
+            {d != null && <span className="sub">About {d} days to ripe.</span>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
