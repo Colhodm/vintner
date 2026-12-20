@@ -66,8 +66,8 @@ button { font-family: inherit; -webkit-user-select: none; user-select: none; }
 .dock button.end:active { transform: scale(.97); }
 
 /* Dark screens */
-.screen { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--bg); scrollbar-color: var(--line-2) transparent; scrollbar-width: thin; }
-.screen-pad { padding: calc(var(--top) + 4px) 20px calc(var(--sab) + 100px); display: flex; flex-direction: column; gap: 12px; }
+.screen { position: absolute; inset: env(safe-area-inset-top) 0 0 0; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--bg); scrollbar-color: var(--line-2) transparent; scrollbar-width: thin; }
+.screen-pad { padding: calc(var(--top) - env(safe-area-inset-top) + 4px) 20px calc(var(--sab) + 100px); display: flex; flex-direction: column; gap: 12px; }
 .screen-pad.no-tabs { padding-bottom: calc(var(--sab) + 24px); min-height: 100%; }
 .lbl { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
 h1.title { margin: 0; font-family: Fraunces, serif; font-weight: 600; font-size: 30px; line-height: 1.1; }
