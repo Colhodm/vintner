@@ -15,11 +15,11 @@ interface Shape {
   tag: [number, number];
 }
 const SHAPES: Record<string, Shape> = {
-  hillside: { d: 'M8 252 C70 242 140 242 186 248 L192 322 C130 318 70 322 0 330 Z', w: 8, h: 8, rot: -6, tag: [30, 262] },
-  volcanic: { d: 'M206 248 C262 238 330 238 384 246 L390 318 C324 314 262 316 200 322 Z', w: 8, h: 8, rot: 5, tag: [236, 262] },
+  hillside: { d: 'M8 252 C70 242 140 242 186 248 L192 322 C130 318 70 322 0 330 Z', w: 8, h: 8, rot: -6, tag: [20, 262] },
+  volcanic: { d: 'M206 248 C262 238 330 238 384 246 L390 318 C324 314 262 316 200 322 Z', w: 8, h: 8, rot: 5, tag: [206, 262] },
   benchland: { d: 'M0 364 C130 346 270 346 390 356 L390 566 C260 552 130 556 0 574 Z', w: 16, h: 18, rot: -10, tag: [150, 376] },
-  creekside: { d: 'M0 652 C60 642 120 640 170 646 L160 844 L0 844 Z', w: 20, h: 20, rot: 14, tag: [14, 664] },
-  river: { d: 'M230 646 C290 640 350 640 390 644 L390 844 L240 844 Z', w: 20, h: 20, rot: -14, tag: [270, 664] },
+  creekside: { d: 'M0 652 C60 642 120 640 170 646 L160 844 L0 844 Z', w: 20, h: 20, rot: 14, tag: [14, 634] },
+  river: { d: 'M230 646 C290 640 350 640 390 644 L390 844 L240 844 Z', w: 20, h: 20, rot: -14, tag: [256, 634] },
 };
 
 function BlockPattern({ b, shape }: { b: Block; shape: Shape }) {

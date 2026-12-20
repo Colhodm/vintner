@@ -2,6 +2,7 @@
 @font-face { font-family: 'Inter'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/inter-latin.woff2') format('woff2'); }
 
 :root {
+  color-scheme: dark;
   --ink: #2b1e16;
   --muted-warm: #6b5a4a;
   --wine: #7a2e3a;
@@ -30,8 +31,8 @@ button { font-family: inherit; -webkit-user-select: none; user-select: none; }
 
 .app { position: relative; width: 100%; height: 100dvh; margin: 0 auto; overflow: hidden; background: var(--bg); }
 @media (min-width: 600px) and (min-height: 760px) {
-  body { display: flex; align-items: center; justify-content: center; background: #2a201a; }
-  .app { width: 390px; height: 844px; border-radius: 44px; box-shadow: 0 30px 80px rgba(0,0,0,.5), 0 0 0 10px #0d0b09; --top: 54px; --sab: 0px; }
+  body { display: flex; align-items: center; justify-content: center; background: #2a201a; overflow: hidden; }
+  .app { width: 390px; height: min(844px, calc(100dvh - 24px)); border-radius: 44px; box-shadow: 0 30px 80px rgba(0,0,0,.5), 0 0 0 10px #0d0b09; --top: 54px; --sab: 0px; }
 }
 
 /* Estate */
@@ -54,7 +55,7 @@ button { font-family: inherit; -webkit-user-select: none; user-select: none; }
 .feature h2 { margin: 0; font-family: Fraunces, serif; font-size: 20px; font-weight: 600; }
 .badge { font-size: 10px; font-weight: 700; background: var(--wine); color: var(--cream); border-radius: 999px; padding: 3px 8px; white-space: nowrap; }
 .feature .cta { height: 44px; border-radius: 12px; background: var(--wine); color: var(--cream); font-weight: 600; font-size: 14px; display: flex; align-items: center; justify-content: center; }
-.rosa { position: absolute; left: 16px; right: 16px; bottom: calc(var(--sab) + 100px); display: flex; align-items: flex-end; gap: 8px; pointer-events: none; }
+.rosa { position: absolute; left: 16px; right: 16px; bottom: calc(var(--sab) + 88px); display: flex; align-items: flex-end; gap: 8px; pointer-events: none; }
 .rosa .av { width: 44px; height: 44px; border-radius: 50%; background: var(--wine); border: 3px solid var(--cream); color: var(--cream); font-family: Fraunces, serif; font-size: 19px; font-weight: 600; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .rosa .bubble { border-radius: 14px 14px 14px 4px; padding: 9px 12px; font-size: 13px; line-height: 1.35; }
 .rosa .bubble b { color: var(--wine); }
@@ -65,7 +66,7 @@ button { font-family: inherit; -webkit-user-select: none; user-select: none; }
 .dock button.end:active { transform: scale(.97); }
 
 /* Dark screens */
-.screen { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--bg); }
+.screen { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--bg); scrollbar-color: var(--line-2) transparent; scrollbar-width: thin; }
 .screen-pad { padding: calc(var(--top) + 4px) 20px calc(var(--sab) + 100px); display: flex; flex-direction: column; gap: 12px; }
 .screen-pad.no-tabs { padding-bottom: calc(var(--sab) + 24px); min-height: 100%; }
 .lbl { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
@@ -120,9 +121,9 @@ h1.title { margin: 0; font-family: Fraunces, serif; font-weight: 600; font-size:
 .bar > span { display: block; height: 5px; border-radius: 3px; background: var(--gold); }
 
 .alloc-bar { position: relative; display: flex; height: 12px; border-radius: 6px; gap: 2px; touch-action: none; cursor: ew-resize; margin: 6px 0; }
-.alloc-bar > div { height: 12px; }
+.alloc-bar > div:not(.alloc-hit) { height: 12px; }
 .alloc-bar > div:first-child { border-radius: 6px 0 0 6px; }
-.alloc-bar > div:last-child { border-radius: 0 6px 6px 0; }
+.alloc-bar > div:nth-child(4) { border-radius: 0 6px 6px 0; }
 .alloc-hit { position: absolute; left: 0; right: 0; top: -14px; bottom: -14px; }
 .handle { position: absolute; top: -5px; width: 6px; height: 22px; border-radius: 3px; background: #fff4e2; box-shadow: 0 1px 4px rgba(0,0,0,.5); transform: translateX(-3px); pointer-events: none; }
 .alloc-row { display: flex; justify-content: space-between; align-items: center; font-size: 14px; gap: 6px; min-height: 30px; }
