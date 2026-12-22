@@ -1,8 +1,10 @@
-export type Varietal = 'Cabernet Sauvignon' | 'Cabernet Franc' | 'Merlot' | 'Sauvignon Blanc' | 'Chardonnay';
+export type Region = 'napa' | 'nz';
+export type Varietal = 'Cabernet Sauvignon' | 'Cabernet Franc' | 'Merlot' | 'Pinot Noir' | 'Syrah' | 'Sauvignon Blanc' | 'Chardonnay';
 export type BlockStatus = 'dormant' | 'growing' | 'ripening' | 'picked' | 'replanting';
 
 export interface Block {
   id: string;
+  region?: Region;
   name: string;
   short: string;
   varietal: Varietal;
@@ -34,6 +36,7 @@ export type LotStage = 'fermenting' | 'pressable' | 'aging' | 'bottled' | 'relea
 
 export interface Lot {
   id: string;
+  region?: Region;
   vintage: number;
   name: string;
   blockName: string;
@@ -108,6 +111,13 @@ export interface GameState {
   stormLeft: number;
   anomaly: number;
   forecast: ForecastDay[];
+  nzUnlocked?: boolean;
+  weatherNZ?: Record<number, DayWeather>;
+  weatherNZGenUntil?: number;
+  nzHeatWaveLeft?: number;
+  nzStormLeft?: number;
+  nzAnomaly?: number;
+  forecastNZ?: ForecastDay[];
   futures: Futures | null;
   events: PendingEvent[];
   eventsSeen: Record<string, number>;

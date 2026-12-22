@@ -1,19 +1,21 @@
 import { dow, doyOf, seasonName } from '../engine/calendar';
 import { barrelsUsed, canBottle, barrelsFor } from '../engine/cellar';
 import { freeTanks } from '../engine/game';
-import type { Block, GameState, Lot } from '../engine/types';
+import type { Block, GameState, Lot, Region } from '../engine/types';
 import { daysToReady, isAtRisk, isReady, shortVarietal } from '../engine/vineyard';
+import { forecastFor } from '../engine/weather';
 
-export function heatDay(s: GameState) {
-  return s.forecast.find((f) => f.hi >= 95) ?? null;
+export function heatDay(s: GameState, region: Region = 'napa') {
+  return forecastFor(s, region).find((f) => f.hi >= (region === 'nz' ? 86 : 95)) ?? null;
 }
-export function rainDay(s: GameState) {
-  return s.forecast.find((f) => f.rainChance >= 50) ?? null;
+export function rainDay(s: GameState, region: Region = 'napa') {
+  return forecastFor(s, region).find((f) => f.rainChance >= 50) ?? null;
 }
 
 export function blockCondition(s: GameState, b: Block): string {
-  const heat = heatDay(s);
-  const rain = rainDay(s);
+  const region: Region = b.region ?? 'napa';
+  const heat = heatDay(s, region);
+  const rain = rainDay(s, region);
   if (b.status === 'replanting') return b.replantReadyYear ? `replanted · Cab Sauv first crop ${b.replantReadyYear}` : 'replanted · establishing';
   if (b.status === 'picked') return b.lastPick ? `picked · ${b.lastPick.tons.toFixed(0)} t graded ${b.lastPick.score}` : 'harvested';
   if (b.status === 'dormant') return 'dormant for winter';
@@ -28,8 +30,8 @@ export function blockCondition(s: GameState, b: Block): string {
   return d != null ? `still building sugar, ~${d} days out` : 'still building sugar';
 }
 
-export function priorityBlock(s: GameState): Block | null {
-  const rip = s.blocks.filter((b) => b.status === 'ripening');
+export function priorityBlock(s: GameState, region?: Region): Block | null {
+  const rip = s.blocks.filter((b) => b.status === 'ripening' && (!region || (b.region ?? 'napa') === region));
   if (!rip.length) return null;
   const score = (b: Block) => (isReady(b) && b.pickDay == null ? 3 : 0) + (isAtRisk(b) ? 2 : 0) + (b.pickDay != null ? 1 : 0) + (isReady(b) ? 1 : 0) - (daysToReady(s, b) ?? 30) / 100;
   return [...rip].sort((a, b) => score(b) - score(a))[0];
@@ -44,8 +46,8 @@ export interface Feature {
   blockId?: string;
 }
 
-export function featureCard(s: GameState): Feature {
-  const b = priorityBlock(s);
+export function featureCard(s: GameState, region: Region = 'napa'): Feature {
+  const b = priorityBlock(s, region);
   if (b) {
     const d = daysToReady(s, b);
     const badge = b.pickDay != null ? `PICK ${dow(b.pickDay).toUpperCase()}` : isAtRisk(b) ? 'AT RISK' : isReady(b) ? 'READY' : d != null ? `${d} DAYS` : 'RIPENING';
@@ -58,24 +60,26 @@ export function featureCard(s: GameState): Feature {
   const rel = s.lots.find((l) => l.stage === 'bottled');
   if (rel) return { title: rel.name, badge: `${rel.score} PTS`, sub: `${rel.cases.toLocaleString()} cases in bottle · ready to release`, cta: `Release the ${rel.vintage} →`, go: { tab: 'market', lot: rel.id } };
   const doy = doyOf(s.day);
-  const growing = s.blocks.filter((x) => x.status === 'growing');
-  let sub = 'The vines are asleep. Pruning crews are out.';
+  const growing = s.blocks.filter((x) => x.status === 'growing' && (x.region ?? 'napa') === region);
+  let sub = region === 'nz' ? 'Southern winter. Pruning crews are in the blocks.' : 'The vines are asleep. Pruning crews are out.';
   if (growing.length) {
-    const first = Math.min(...growing.map((x) => x.veraisonDoy));
-    const wk = Math.max(1, Math.round((first - doy) / 7));
+    const daysOut = Math.min(...growing.map((x) => (x.veraisonDoy - doy + 365) % 365));
+    const wk = Math.max(1, Math.round(daysOut / 7));
     sub = `Veraison expected in ~${wk} week${wk === 1 ? '' : 's'}`;
-  } else if (doy >= 322) sub = 'Harvest is in. The cellar is busy.';
-  return { title: seasonName(s.day), badge: 'ESTATE', sub, cta: 'Visit the cellar →', go: { tab: 'cellar' } };
+  } else if (region === 'napa' ? doy >= 322 : doy >= 136 && doy < 160) sub = 'Harvest is in. The cellar is busy.';
+  return { title: seasonName(s.day, region), badge: region === 'nz' ? 'NEW ZEALAND' : 'ESTATE', sub, cta: 'Visit the cellar →', go: { tab: 'cellar' } };
 }
 
-export function rosaLine(s: GameState): string {
-  const b = priorityBlock(s);
-  const heat = heatDay(s);
-  const rain = rainDay(s);
+export function rosaLine(s: GameState, region: Region = 'napa'): string {
+  const b = priorityBlock(s, region);
+  const otherRegion: Region = region === 'nz' ? 'napa' : 'nz';
+  const otherReady = s.nzUnlocked ? s.blocks.find((x) => (x.region ?? 'napa') === otherRegion && isReady(x) && x.pickDay == null) : null;
+  const heat = heatDay(s, region);
+  const rain = rainDay(s, region);
   const short = (x: Block) => (x.varietal === 'Cabernet Sauvignon' ? 'Cab' : x.varietal === 'Cabernet Franc' ? 'Franc' : shortVarietal(x.varietal));
   const press = s.lots.find((l) => l.stage === 'pressable');
   if (press) return `${press.tank} is dry. Let’s get the ${press.name} into barrel before it sits too long.`;
-  const ready = s.blocks.filter((x) => isReady(x) && x.pickDay == null);
+  const ready = s.blocks.filter((x) => isReady(x) && x.pickDay == null && (x.region ?? 'napa') === region);
   if (ready.length && freeTanks(s) === 0) return 'Every tank is full. Press something or buy a tank, or that fruit hangs.';
   if (b && isReady(b) && b.pickDay == null) {
     if (isAtRisk(b)) return `${b.name} is slipping. Bring it in this week.`;
@@ -83,6 +87,7 @@ export function rosaLine(s: GameState): string {
     if (rain) return `Rain in ${rain.day - s.day} days. I want ${b.short} in before it.`;
     return `${b.short} tastes great. Another few days could make it sing.`;
   }
+  if (otherReady) return `${otherReady.name} is ripe in ${otherRegion === 'nz' ? 'New Zealand' : 'Napa'}. Switch regions to book the crew.`;
   const pendingBarrels = s.blocks.filter((x) => x.status === 'ripening').reduce((a, x) => a + Math.round(x.acres * x.tonsPerAcre * 2.4), 0) +
     s.lots.filter((l) => l.stage === 'fermenting' && l.color === 'red').reduce((a, l: Lot) => a + barrelsFor(l), 0);
   if (pendingBarrels > s.barrelCapacity - barrelsUsed(s)) return `We’re short on barrels for this harvest. We need room for about ${pendingBarrels}.`;
@@ -94,5 +99,5 @@ export function rosaLine(s: GameState): string {
   if (rel) return `The ${rel.vintage} is sitting in bottle. The mailing list is asking.`;
   if (b) return `${b.short} needs more hang time. Patience.`;
   if (s.cash < 300000) return 'Money’s tight. Sell some library wine or take a futures deal.';
-  return 'Quiet in the cellar. Good time to taste through the barrels.';
+  return region === 'nz' ? 'Cool alpine air across the South Island. Vines are right on schedule.' : 'Quiet in the cellar. Good time to taste through the barrels.';
 }

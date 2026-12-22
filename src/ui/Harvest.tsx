@@ -2,15 +2,40 @@ import { useMemo, useState } from 'react';
 import { dow, dowLong } from '../engine/calendar';
 import { fmtMoney } from '../engine/format';
 import { canReplantCab, CREW, freeTanks, NIGHT_PICK_COST, replantCost, replantReadyYear } from '../engine/game';
-import type { GameState } from '../engine/types';
+import type { GameState, Region } from '../engine/types';
 import { daysToReady, expectedTons, isAtRisk, isReady, ph, projectPick, shortVarietal } from '../engine/vineyard';
+import { forecastFor } from '../engine/weather';
 import { blockCondition, priorityBlock } from './advice';
 import { IconBack } from './icons';
 
 const riskColor = { 'LOW RISK': '#9FC08A', 'MEDIUM RISK': '#F0C46A', 'HIGH RISK': '#E9A47A' };
 
-export function Harvest({ s, blockId, onBack, onSelect, onSchedule, onCancel, onReplant }: { s: GameState; blockId: string | null; onBack: () => void; onSelect: (id: string) => void; onSchedule: (id: string, offset: number, night: boolean) => void; onCancel: (id: string) => void; onReplant: (id: string) => void }) {
-  const b = s.blocks.find((x) => x.id === blockId) ?? priorityBlock(s) ?? s.blocks[0];
+export function Harvest({
+  s,
+  region,
+  blockId,
+  onRegion,
+  onBack,
+  onSelect,
+  onSchedule,
+  onCancel,
+  onReplant,
+}: {
+  s: GameState;
+  region: Region;
+  blockId: string | null;
+  onRegion: (r: Region) => void;
+  onBack: () => void;
+  onSelect: (id: string) => void;
+  onSchedule: (id: string, offset: number, night: boolean) => void;
+  onCancel: (id: string) => void;
+  onReplant: (id: string) => void;
+}) {
+  const activeRegion: Region = s.nzUnlocked ? region : 'napa';
+  const regionBlocks = s.blocks.filter((x) => (x.region ?? 'napa') === activeRegion);
+  const b = regionBlocks.find((x) => x.id === blockId) ?? priorityBlock(s, activeRegion) ?? regionBlocks[0] ?? s.blocks[0];
+  const blockRegion: Region = b.region ?? 'napa';
+  const fc = forecastFor(s, blockRegion);
   const ripening = b.status === 'ripening';
   const [night, setNight] = useState(b.night);
   const [confirmReplant, setConfirmReplant] = useState(false);
@@ -25,13 +50,13 @@ export function Harvest({ s, blockId, onBack, onSelect, onSchedule, onCancel, on
   const offsets = baseOffsets.includes(sel) ? baseOffsets : [...baseOffsets, sel].sort((a, c) => a - c);
   const opts = ripening ? offsets.map((o) => projectPick(s, b, o, night)) : [];
   const scheduled = b.pickDay != null ? b.pickDay - s.day : null;
-  const crewBusy = s.blocks.filter((x) => x.id !== b.id && x.pickDay != null).map((x) => `${x.short} ${dow(x.pickDay!)}`);
+  const crewBusy = s.blocks.filter((x) => x.id !== b.id && (x.region ?? 'napa') === blockRegion && x.pickDay != null).map((x) => `${x.short} ${dow(x.pickDay!)}`);
   const d = daysToReady(s, b);
   const tanks = freeTanks(s);
   const pickLabel = sel === 0 ? `today (${dow(s.day)})` : dow(s.day + sel);
   const canReplant = canReplantCab(b);
   const rCost = replantCost(b);
-  const rYear = replantReadyYear(s.day);
+  const rYear = replantReadyYear(s.day, blockRegion);
   return (
     <div className="screen">
       <div className="screen-pad no-tabs">
@@ -44,8 +69,34 @@ export function Harvest({ s, blockId, onBack, onSelect, onSchedule, onCancel, on
             Crew of {CREW} · {tanks} tank{tanks === 1 ? '' : 's'} free
           </span>
         </div>
+        {s.nzUnlocked && (
+          <div className="seg" role="group" aria-label="Region">
+            <button
+              className={activeRegion === 'napa' ? 'on' : ''}
+              onClick={() => {
+                onRegion('napa');
+                const first = priorityBlock(s, 'napa') ?? s.blocks.find((x) => (x.region ?? 'napa') === 'napa');
+                if (first) onSelect(first.id);
+                setConfirmReplant(false);
+              }}
+            >
+              Napa Valley
+            </button>
+            <button
+              className={activeRegion === 'nz' ? 'on' : ''}
+              onClick={() => {
+                onRegion('nz');
+                const first = priorityBlock(s, 'nz') ?? s.blocks.find((x) => x.region === 'nz');
+                if (first) onSelect(first.id);
+                setConfirmReplant(false);
+              }}
+            >
+              New Zealand
+            </button>
+          </div>
+        )}
         <div className="chips">
-          {s.blocks.map((x) => (
+          {regionBlocks.map((x) => (
             <button key={x.id} className={`chip${x.id === b.id ? ' on' : ''}`} onClick={() => { onSelect(x.id); setSel(x.pickDay != null ? x.pickDay - s.day : 4); setNight(x.night); setConfirmReplant(false); }}>
               <span className="dot" style={{ background: x.status === 'replanting' ? '#8FA862' : x.status === 'picked' ? '#4E7A2E' : x.pickDay != null ? '#C24A5E' : isAtRisk(x) ? '#E07A3F' : isReady(x) ? '#D9A441' : x.status === 'ripening' ? '#8A8172' : '#3A3128' }} />
               {x.short}
@@ -86,10 +137,10 @@ export function Harvest({ s, blockId, onBack, onSelect, onSchedule, onCancel, on
                 )}
               </div>
             </div>
-            <span className="lbl">Forecast · tap a day to pick it</span>
+            <span className="lbl">{blockRegion === 'nz' ? 'New Zealand forecast' : 'Forecast'} · tap a day to pick it</span>
             <div className="forecast">
-              {s.forecast.map((f, i) => {
-                const hot = f.hi >= 95;
+              {fc.map((f, i) => {
+                const hot = f.hi >= (blockRegion === 'nz' ? 86 : 95);
                 const wet = f.rainChance >= 50;
                 return (
                   <button key={f.day} className={`fday${i === sel ? ' sel' : ''}`} style={{ background: hot ? '#2E1C12' : wet ? '#14212A' : undefined }} onClick={() => setSel(i)}>
@@ -146,8 +197,8 @@ export function Harvest({ s, blockId, onBack, onSelect, onSchedule, onCancel, on
                 : b.status === 'picked'
                   ? `The ${shortVarietal(b.varietal)} is in the winery. Follow it in the Cellar.`
                   : b.status === 'growing'
-                    ? 'Veraison starts in late summer. After that you can watch sugar, acid and seeds ripen here and choose your pick day.'
-                    : 'The vines rest until budbreak in early March.'}
+                    ? `Veraison starts in ${blockRegion === 'nz' ? 'mid-summer (late Jan)' : 'late summer'}. After that you can watch sugar, acid and seeds ripen here and choose your pick day.`
+                    : `The vines rest until budbreak in ${blockRegion === 'nz' ? 'early September' : 'early March'}.`}
             </span>
             {d != null && <span className="sub">About {d} days to ripe.</span>}
           </div>

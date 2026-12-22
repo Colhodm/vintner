@@ -180,6 +180,43 @@ export const EVENTS: Record<string, EventDef> = {
       return 'Maybe next year.';
     },
   },
+  nzFrost: {
+    title: 'Central Otago frost',
+    body: () => 'A clear southerly front is dropping temperatures to 27°F over Bannockburn tonight. Your New Zealand spring shoots are exposed.',
+    choices: () => [
+      { label: 'Fly frost helicopters', detail: '$22k for choppers & frost pots, shoots protected' },
+      { label: 'Risk it', detail: 'Could lose a quarter of the NZ crop' },
+    ],
+    resolve: (s, _p, c) => {
+      if (c === 0) {
+        s.cash -= 22000;
+        return 'Helicopters hovered over the valley till dawn. Not a shoot touched.';
+      }
+      if (nextRand(s) < 0.45) {
+        const hit = s.blocks.filter((b) => b.region === 'nz' && b.status === 'growing');
+        if (!hit.length) return 'The frost settled on dormant ground. No damage done.';
+        hit.forEach((b) => (b.yieldMult *= 0.75));
+        return `Southerly frost nipped ${hit.map((b) => b.short).join(', ')} for a quarter of the crop.`;
+      }
+      return 'Cloud cover rolled off the Remarkables in time. Lucky night.';
+    },
+  },
+  nzExport: {
+    title: 'London & Tokyo showcase',
+    body: () => 'New Zealand Winegrowers invited Calloway South to pour Marlborough and Central Otago allocations for sommeliers in London and Tokyo.',
+    choices: () => [
+      { label: 'Join the showcase', detail: '$55k, +4 reputation' },
+      { label: 'Skip it', detail: 'Save the cash' },
+    ],
+    resolve: (s, _p, c) => {
+      if (c === 0) {
+        s.cash -= 55000;
+        s.rep = Math.min(100, s.rep + 4);
+        return 'Sommeliers lined up for the Bannockburn and Wairau pours. Reputation +4.';
+      }
+      return 'Maybe next vintage.';
+    },
+  },
 };
 
 export function rollEvent(s: GameState): PendingEvent | null {
@@ -193,7 +230,9 @@ export function rollEvent(s: GameState): PendingEvent | null {
   const library = s.lots.filter((l) => l.stage === 'released' && l.libraryCases >= 20);
   const opts: [string, number, PendingEvent['params']][] = [];
   if (doy >= 70 && doy < 125 && !seen('frost')) opts.push(['frost', 0.45, {}]);
+  if (s.nzUnlocked && doy >= 250 && doy < 305 && !seen('nzFrost')) opts.push(['nzFrost', 0.45, {}]);
   if (doy >= 120 && doy < 170 && !seen('club')) opts.push(['club', 0.35, {}]);
+  if (s.nzUnlocked && doy >= 300 && doy < 350 && !seen('nzExport')) opts.push(['nzExport', 0.35, {}]);
   if (doy >= 150 && doy < 200 && growing.length && !seen('greenHarvest'))
     opts.push(['greenHarvest', 0.6, { block: growing[Math.floor(nextRand(s) * growing.length)].id }]);
   if (doy >= 215 && doy < 265 && ripening.length && !seen('bulkOffer')) {

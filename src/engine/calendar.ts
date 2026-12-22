@@ -32,20 +32,22 @@ export const dateLabel = (day: number) => {
   return `${MONTHS[month]} ${date}`;
 };
 
-export const inHarvestSeason = (day: number) => {
+export const inHarvestSeason = (day: number, region: 'napa' | 'nz' = 'napa') => {
   const d = doyOf(day);
-  return d >= 200 && d < 322;
+  return region === 'nz' ? d >= 18 && d < 140 : d >= 200 && d < 322;
 };
 
-export function turnLength(day: number): number {
-  if (inHarvestSeason(day)) return 7;
+export function turnLength(day: number, nzUnlocked = false): number {
+  if (inHarvestSeason(day, 'napa') || (nzUnlocked && inHarvestSeason(day, 'nz'))) return 7;
   const d = doyOf(day);
   if (d < 200 && d + 28 > 200) return 200 - d;
+  if (nzUnlocked && d < 18 && d + 28 > 18) return 18 - d;
+  if (nzUnlocked && d >= 340 && d + 28 >= 365 + 18) return 365 + 18 - d;
   return 28;
 }
 
-export function seasonName(day: number): string {
-  const d = doyOf(day);
+export function seasonName(day: number, region: 'napa' | 'nz' = 'napa'): string {
+  const d = region === 'nz' ? (doyOf(day) + 182) % 365 : doyOf(day);
   if (d < 60) return 'Dormant season';
   if (d < 150) return 'Budbreak & bloom';
   if (d < 200) return 'Summer canopy';

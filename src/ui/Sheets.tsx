@@ -3,6 +3,7 @@ import { calYear, dateLabel } from '../engine/calendar';
 import { barrelsFor, barrelsUsed, blendTargets, bulkValue, canBottle, drinkingWindow, earlyPenalty, estScore, libraryPrice, OAK, pressCost } from '../engine/cellar';
 import { EVENTS } from '../engine/events';
 import { fmtMoney } from '../engine/format';
+import { NZ_EXPANSION_BARRELS, NZ_EXPANSION_COST, NZ_EXPANSION_TANKS } from '../engine/game';
 import type { GameState, Lot, OakProgram, Tone } from '../engine/types';
 
 export function Sheet({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
@@ -217,15 +218,19 @@ export function LotSheet({ s, lot, onAction, onClose }: { s: GameState; lot: Lot
   );
 }
 
-export function MenuSheet({ s, onNew, onHelp, onClose }: { s: GameState; onNew: () => void; onHelp: () => void; onClose: () => void }) {
+export function MenuSheet({ s, onNew, onHelp, onExpandNZ, onClose }: { s: GameState; onNew: () => void; onHelp: () => void; onExpandNZ: () => void; onClose: () => void }) {
   return (
     <Sheet onClose={onClose}>
-      <span className="lbl">Calloway Ridge · Oakville, Napa</span>
+      <span className="lbl">{s.nzUnlocked ? 'Calloway Estates · Napa & New Zealand' : 'Calloway Ridge · Oakville, Napa'}</span>
       <h2>Your estate</h2>
       <div>
         <div className="kv">
           <span>Today</span>
           <span>{dateLabel(s.day)}</span>
+        </div>
+        <div className="kv">
+          <span>Regions</span>
+          <span>{s.nzUnlocked ? 'Napa Valley · New Zealand' : 'Oakville, Napa Valley'}</span>
         </div>
         <div className="kv">
           <span>Cash</span>
@@ -248,6 +253,11 @@ export function MenuSheet({ s, onNew, onHelp, onClose }: { s: GameState; onNew: 
           <span>{s.totals.bestScore || '–'}</span>
         </div>
       </div>
+      {!s.nzUnlocked && (
+        <button className="btn wine small" onClick={onExpandNZ}>
+          Expand to New Zealand · {fmtMoney(NZ_EXPANSION_COST)}
+        </button>
+      )}
       <button className="btn ghost small" onClick={onHelp}>
         How to play
       </button>
@@ -264,6 +274,47 @@ export function MenuSheet({ s, onNew, onHelp, onClose }: { s: GameState; onNew: 
         Back to the vineyard
       </button>
       <span className="footer-link">Progress saves automatically on this device.</span>
+    </Sheet>
+  );
+}
+
+export function ExpandNZSheet({ s, onConfirm, onClose }: { s: GameState; onConfirm: () => void; onClose: () => void }) {
+  const canAfford = s.cash >= NZ_EXPANSION_COST;
+  return (
+    <Sheet onClose={onClose}>
+      <span className="lbl">International expansion</span>
+      <h2>New Zealand</h2>
+      <span style={{ fontSize: 14, lineHeight: 1.45, color: '#d9d0c3' }}>
+        Acquire Calloway South across Marlborough, Central Otago, and Hawke’s Bay. Southern Hemisphere seasons run opposite Napa, giving you a second harvest every Feb–May.
+      </span>
+      <div>
+        <div className="kv">
+          <span>Wairau Valley · Marlborough</span>
+          <span>Sauvignon Blanc · 9 ac</span>
+        </div>
+        <div className="kv">
+          <span>Bannockburn · Central Otago</span>
+          <span>Pinot Noir · 7 ac</span>
+        </div>
+        <div className="kv">
+          <span>Gimblett Gravels · Hawke’s Bay</span>
+          <span>Syrah · 6.5 ac</span>
+        </div>
+        <div className="kv">
+          <span>Cellar capacity included</span>
+          <span>+{NZ_EXPANSION_TANKS} tanks · +{NZ_EXPANSION_BARRELS} barrels</span>
+        </div>
+        <div className="kv">
+          <span>Investment</span>
+          <span>{fmtMoney(NZ_EXPANSION_COST)}</span>
+        </div>
+      </div>
+      <button className="btn" disabled={!canAfford} onClick={onConfirm}>
+        {canAfford ? `Expand to New Zealand · ${fmtMoney(NZ_EXPANSION_COST)}` : `Need ${fmtMoney(NZ_EXPANSION_COST)} cash`}
+      </button>
+      <button className="btn ghost small" onClick={onClose}>
+        Not yet
+      </button>
     </Sheet>
   );
 }

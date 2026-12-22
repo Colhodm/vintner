@@ -1,12 +1,21 @@
 import { doyOf } from './calendar';
 import { clamp } from './rng';
-import type { Block, DayWeather, GameState, Varietal } from './types';
-import { climateHi } from './weather';
+import type { Block, DayWeather, GameState, Region, Varietal } from './types';
+import { climateHi, forecastFor } from './weather';
 
-export const isRed = (v: Varietal) => v === 'Cabernet Sauvignon' || v === 'Cabernet Franc' || v === 'Merlot';
+export const isRed = (v: Varietal) =>
+  v === 'Cabernet Sauvignon' || v === 'Cabernet Franc' || v === 'Merlot' || v === 'Pinot Noir' || v === 'Syrah';
 
 export const shortVarietal = (v: Varietal) =>
-  ({ 'Cabernet Sauvignon': 'Cabernet', 'Cabernet Franc': 'Cabernet Franc', Merlot: 'Merlot', 'Sauvignon Blanc': 'Sauvignon Blanc', Chardonnay: 'Chardonnay' })[v];
+  ({
+    'Cabernet Sauvignon': 'Cabernet',
+    'Cabernet Franc': 'Cabernet Franc',
+    Merlot: 'Merlot',
+    'Pinot Noir': 'Pinot Noir',
+    Syrah: 'Syrah',
+    'Sauvignon Blanc': 'Sauvignon Blanc',
+    Chardonnay: 'Chardonnay',
+  })[v];
 
 export const ph = (b: Pick<Block, 'acid' | 'brix'>) => 3.95 - (b.acid - 4) * 0.12 + (b.brix - 24) * 0.01;
 
@@ -63,19 +72,20 @@ export function isAtRisk(b: Block) {
   return b.rot > 0.04 || b.brix > r.bhi + 1.2 || b.shrivel > 0.05;
 }
 
-function wxFor(s: GameState, day: number, mode: 'exp' | 'dry' | 'wet'): DayWeather {
-  const f = s.forecast.find((x) => x.day === day);
+function wxFor(s: GameState, day: number, mode: 'exp' | 'dry' | 'wet', region: Region = 'napa'): DayWeather {
+  const f = forecastFor(s, region).find((x) => x.day === day);
   if (f) {
     if (mode === 'exp') return { hi: f.hi, rain: f.rainChance >= 50 ? (f.rainChance / 100) * 0.7 : 0 };
     if (mode === 'dry') return { hi: f.hi - 2, rain: f.rainChance >= 80 ? 0.2 : 0 };
     return { hi: f.hi + 2, rain: f.rainChance >= 25 ? 0.8 : 0 };
   }
-  return { hi: climateHi(doyOf(day)), rain: 0 };
+  return { hi: climateHi(doyOf(day), region), rain: 0 };
 }
 
 export function simulateTo(s: GameState, b: Block, days: number, mode: 'exp' | 'dry' | 'wet') {
   const c = { ...b };
-  for (let i = 0; i < days; i++) ripenDay(c, wxFor(s, s.day + i, mode));
+  const region = b.region ?? 'napa';
+  for (let i = 0; i < days; i++) ripenDay(c, wxFor(s, s.day + i, mode, region));
   return c;
 }
 
@@ -122,8 +132,9 @@ export function daysToReady(s: GameState, b: Block): number | null {
   if (b.status !== 'ripening') return null;
   if (isReady(b)) return 0;
   const c = { ...b };
+  const region = b.region ?? 'napa';
   for (let i = 0; i < 70; i++) {
-    ripenDay(c, wxFor(s, s.day + i, 'exp'));
+    ripenDay(c, wxFor(s, s.day + i, 'exp', region));
     if (isReady({ ...b, ...c })) return i + 1;
   }
   return null;

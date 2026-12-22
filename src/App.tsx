@@ -3,10 +3,10 @@ import './styles.css';
 import { bottleLot, blendInto, counterFutures, pressLot, releaseLot, sellBulk, sellLibrary, tasteLot, type Allocation } from './engine/cellar';
 import { EVENTS, resolveEvent } from './engine/events';
 import { fmtMoney } from './engine/format';
-import { addTank, cancelPick, endTurn, expandBarrels, load, newGame, replantCab, save, schedulePick } from './engine/game';
+import { addTank, cancelPick, endTurn, expandBarrels, expandToNZ, load, newGame, replantCab, save, schedulePick } from './engine/game';
 import { acceptFutures } from './engine/cellar';
 import { nextRand } from './engine/rng';
-import type { GameState } from './engine/types';
+import type { GameState, Region } from './engine/types';
 import { dow } from './engine/calendar';
 import type { Feature } from './ui/advice';
 import { Cellar } from './ui/Cellar';
@@ -14,7 +14,7 @@ import { Estate } from './ui/Estate';
 import { Harvest } from './ui/Harvest';
 import { IconCellar, IconEstate, IconHarvest, IconMarket } from './ui/icons';
 import { Market } from './ui/Market';
-import { EventSheet, HelpSheet, LotSheet, MenuSheet, ResultSheet, SummarySheet, type LotAction } from './ui/Sheets';
+import { EventSheet, ExpandNZSheet, HelpSheet, LotSheet, MenuSheet, ResultSheet, SummarySheet, type LotAction } from './ui/Sheets';
 
 type Tab = 'estate' | 'harvest' | 'cellar' | 'market';
 const WELCOME_KEY = 'vintner-welcomed';
@@ -22,9 +22,11 @@ const WELCOME_KEY = 'vintner-welcomed';
 export default function App() {
   const [s, setS] = useState<GameState>(() => load() ?? newGame());
   const [tab, setTab] = useState<Tab>('estate');
+  const [region, setRegion] = useState<Region>('napa');
   const [block, setBlock] = useState<string | null>(null);
   const [lotId, setLotId] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
+  const [expandNZ, setExpandNZ] = useState(false);
   const [help, setHelp] = useState<boolean | 'first'>(() => (localStorage.getItem(WELCOME_KEY) ? false : 'first'));
   const [result, setResult] = useState<{ title: string; body: string } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -44,11 +46,19 @@ export default function App() {
   };
 
   const nav = (t: Tab, b?: string) => {
-    if (b) setBlock(b);
+    if (b) {
+      setBlock(b);
+      const blk = s.blocks.find((x) => x.id === b);
+      if (blk) setRegion(blk.region ?? 'napa');
+    }
     setTab(t);
   };
   const onFeature = (f: Feature) => {
-    if (f.go.block) setBlock(f.go.block);
+    if (f.go.block) {
+      setBlock(f.go.block);
+      const blk = s.blocks.find((x) => x.id === f.go.block);
+      if (blk) setRegion(blk.region ?? 'napa');
+    }
     setTab(f.go.tab);
     if (f.go.lot && f.go.tab === 'cellar') setLotId(f.go.lot);
   };
@@ -166,12 +176,25 @@ export default function App() {
 
   return (
     <div className="app">
-      {tab === 'estate' && <Estate s={s} onNav={nav} onEnd={onEnd} onMenu={() => setMenu(true)} onFeature={onFeature} />}
+      {tab === 'estate' && (
+        <Estate
+          s={s}
+          region={region}
+          onRegion={setRegion}
+          onExpandNZ={() => setExpandNZ(true)}
+          onNav={nav}
+          onEnd={onEnd}
+          onMenu={() => setMenu(true)}
+          onFeature={onFeature}
+        />
+      )}
       {tab === 'harvest' && (
         <Harvest
-          key={block ?? 'auto'}
+          key={`${region}-${block ?? 'auto'}`}
           s={s}
+          region={region}
           blockId={block}
+          onRegion={setRegion}
           onBack={() => setTab('estate')}
           onSelect={setBlock}
           onSchedule={(id, off, night) => {
@@ -225,10 +248,35 @@ export default function App() {
             setMenu(false);
             setHelp(true);
           }}
+          onExpandNZ={() => {
+            setMenu(false);
+            setExpandNZ(true);
+          }}
           onNew={() => {
             setS(newGame());
+            setRegion('napa');
             setMenu(false);
             setTab('estate');
+          }}
+        />
+      )}
+      {expandNZ && !sheet && (
+        <ExpandNZSheet
+          s={s}
+          onClose={() => setExpandNZ(false)}
+          onConfirm={() => {
+            let err: string | null = null;
+            act((d) => {
+              err = expandToNZ(d);
+            });
+            setExpandNZ(false);
+            if (!err) {
+              setRegion('nz');
+              setTab('estate');
+              setToast('Welcome to Calloway South, New Zealand.');
+            } else {
+              setToast(err);
+            }
           }}
         />
       )}
