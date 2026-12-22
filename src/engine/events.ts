@@ -33,7 +33,8 @@ export const EVENTS: Record<string, EventDef> = {
         return 'The fans roared all night. Not a single burnt shoot.';
       }
       if (nextRand(s) < 0.45) {
-        const hit = s.blocks.filter((b) => b.id === 'creekside' || b.id === 'river' || b.id === 'benchland');
+        const hit = s.blocks.filter((b) => (b.id === 'creekside' || b.id === 'river' || b.id === 'benchland') && b.status === 'growing');
+        if (!hit.length) return 'The frost brushed the valley floor, but the low blocks had no exposed shoots.';
         hit.forEach((b) => (b.yieldMult *= 0.75));
         return `Frost burned the low blocks. ${hit.map((b) => b.short).join(', ')} lost a quarter of their crop.`;
       }

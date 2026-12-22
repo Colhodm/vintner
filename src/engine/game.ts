@@ -10,8 +10,13 @@ import { expectedTons, fruitScore, isRed, ripenDay, startRipening } from './vine
 export const DAILY_OVERHEAD = 15000;
 export const PICK_COST_PER_TON = 300;
 export const NIGHT_PICK_COST = 4200;
+export const REPLANT_COST_PER_ACRE = 35000;
 export const CREW = 18;
 const SAVE_KEY = 'vintner-save-v1';
+
+export const replantCost = (b: Pick<Block, 'acres'>) => Math.round((b.acres * REPLANT_COST_PER_ACRE) / 5000) * 5000;
+export const replantReadyYear = (day: number) => calYear(day) + (doyOf(day) < 60 ? 1 : 2);
+export const canReplantCab = (b: Block) => b.varietal !== 'Cabernet Sauvignon' && b.status !== 'replanting';
 
 function block(p: Partial<Block> & Pick<Block, 'id' | 'name' | 'short' | 'varietal' | 'acres' | 'tonsPerAcre' | 'terroir' | 'veraisonDoy' | 'startBrix' | 'ripenRate'>): Block {
   return {
@@ -200,6 +205,32 @@ export function addTank(s: GameState) {
   s.tanks += 1;
 }
 
+export function replantCab(s: GameState, blockId: string): string | null {
+  const b = s.blocks.find((x) => x.id === blockId);
+  if (!b || !canReplantCab(b)) return 'Block is already planted to Cabernet Sauvignon.';
+  const cost = replantCost(b);
+  if (s.cash < cost) return 'Not enough cash to replant.';
+  s.cash -= cost;
+  Object.assign(b, {
+    varietal: 'Cabernet Sauvignon' as const,
+    tonsPerAcre: Math.min(b.tonsPerAcre, 3),
+    terroir: Math.min(95, Math.max(b.terroir + 1, 92)),
+    veraisonDoy: 214,
+    startBrix: 13.5,
+    ripenRate: 0.24,
+    status: 'replanting' as const,
+    replantReadyYear: replantReadyYear(s.day),
+    yieldMult: 1,
+    qualityMod: 0,
+    smoke: 0,
+    rot: 0,
+    shrivel: 0,
+    pickDay: null,
+    lastPick: null,
+  });
+  return null;
+}
+
 function simulateDay(s: GameState, lines: SummaryLine[], stats: { picksToday: number }) {
   const day = s.day;
   const doy = doyOf(day);
@@ -215,6 +246,14 @@ function simulateDay(s: GameState, lines: SummaryLine[], stats: { picksToday: nu
     s.lots = s.lots.filter((l) => !(l.stage === 'released' && l.libraryCases <= 0));
   }
   for (const b of s.blocks) {
+    if (doy === 60 && b.status === 'replanting') {
+      if ((b.replantReadyYear ?? 0) <= calYear(day)) {
+        Object.assign(b, { status: 'growing', replantReadyYear: null, yieldMult: 1, qualityMod: 0, smoke: 0, rot: 0, shrivel: 0, pickDay: null, lastPick: null });
+        lines.push({ tone: 'good', text: `First crop on ${b.name}: the new Cabernet Sauvignon vines broke bud.` });
+      } else {
+        lines.push({ tone: 'info', text: `Young Cabernet vines in ${b.name} are establishing (first crop ${b.replantReadyYear}).` });
+      }
+    }
     if (doy === 60 && b.status === 'dormant') {
       Object.assign(b, { status: 'growing', yieldMult: 1, qualityMod: 0, smoke: 0, rot: 0, shrivel: 0, pickDay: null, lastPick: null });
       if (b.id === s.blocks[0].id) lines.push({ tone: 'info', text: 'Budbreak. Green shoots across the estate.' });

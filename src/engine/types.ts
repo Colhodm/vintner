@@ -1,5 +1,5 @@
 export type Varietal = 'Cabernet Sauvignon' | 'Cabernet Franc' | 'Merlot' | 'Sauvignon Blanc' | 'Chardonnay';
-export type BlockStatus = 'dormant' | 'growing' | 'ripening' | 'picked';
+export type BlockStatus = 'dormant' | 'growing' | 'ripening' | 'picked' | 'replanting';
 
 export interface Block {
   id: string;
@@ -26,6 +26,7 @@ export interface Block {
   pickDay: number | null;
   night: boolean;
   lastPick: { tons: number; score: number } | null;
+  replantReadyYear?: number | null;
 }
 
 export type OakProgram = 'steel' | 'neutral' | 'estate' | 'reserve';

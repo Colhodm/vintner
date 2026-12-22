@@ -14,6 +14,7 @@ export function rainDay(s: GameState) {
 export function blockCondition(s: GameState, b: Block): string {
   const heat = heatDay(s);
   const rain = rainDay(s);
+  if (b.status === 'replanting') return b.replantReadyYear ? `replanted · Cab Sauv first crop ${b.replantReadyYear}` : 'replanted · establishing';
   if (b.status === 'picked') return b.lastPick ? `picked · ${b.lastPick.tons.toFixed(0)} t graded ${b.lastPick.score}` : 'harvested';
   if (b.status === 'dormant') return 'dormant for winter';
   if (b.status === 'growing') return 'canopy growing, fruit still green';

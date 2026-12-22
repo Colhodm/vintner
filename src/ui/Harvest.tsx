@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { dow, dowLong } from '../engine/calendar';
-import { CREW, NIGHT_PICK_COST, freeTanks } from '../engine/game';
+import { fmtMoney } from '../engine/format';
+import { canReplantCab, CREW, freeTanks, NIGHT_PICK_COST, replantCost, replantReadyYear } from '../engine/game';
 import type { GameState } from '../engine/types';
 import { daysToReady, expectedTons, isAtRisk, isReady, ph, projectPick, shortVarietal } from '../engine/vineyard';
 import { blockCondition, priorityBlock } from './advice';
@@ -8,10 +9,11 @@ import { IconBack } from './icons';
 
 const riskColor = { 'LOW RISK': '#9FC08A', 'MEDIUM RISK': '#F0C46A', 'HIGH RISK': '#E9A47A' };
 
-export function Harvest({ s, blockId, onBack, onSelect, onSchedule, onCancel }: { s: GameState; blockId: string | null; onBack: () => void; onSelect: (id: string) => void; onSchedule: (id: string, offset: number, night: boolean) => void; onCancel: (id: string) => void }) {
+export function Harvest({ s, blockId, onBack, onSelect, onSchedule, onCancel, onReplant }: { s: GameState; blockId: string | null; onBack: () => void; onSelect: (id: string) => void; onSchedule: (id: string, offset: number, night: boolean) => void; onCancel: (id: string) => void; onReplant: (id: string) => void }) {
   const b = s.blocks.find((x) => x.id === blockId) ?? priorityBlock(s) ?? s.blocks[0];
   const ripening = b.status === 'ripening';
   const [night, setNight] = useState(b.night);
+  const [confirmReplant, setConfirmReplant] = useState(false);
   const baseOffsets = [0, 4, 8];
   const best = useMemo(() => {
     if (!ripening) return 0;
@@ -26,8 +28,10 @@ export function Harvest({ s, blockId, onBack, onSelect, onSchedule, onCancel }: 
   const crewBusy = s.blocks.filter((x) => x.id !== b.id && x.pickDay != null).map((x) => `${x.short} ${dow(x.pickDay!)}`);
   const d = daysToReady(s, b);
   const tanks = freeTanks(s);
-  const ripeList = s.blocks.filter((x) => x.status === 'ripening' || x.status === 'picked');
   const pickLabel = sel === 0 ? `today (${dow(s.day)})` : dow(s.day + sel);
+  const canReplant = canReplantCab(b);
+  const rCost = replantCost(b);
+  const rYear = replantReadyYear(s.day);
   return (
     <div className="screen">
       <div className="screen-pad no-tabs">
@@ -40,20 +44,18 @@ export function Harvest({ s, blockId, onBack, onSelect, onSchedule, onCancel }: 
             Crew of {CREW} · {tanks} tank{tanks === 1 ? '' : 's'} free
           </span>
         </div>
-        {ripeList.length > 1 && (
-          <div className="chips">
-            {s.blocks.map((x) => (
-              <button key={x.id} className={`chip${x.id === b.id ? ' on' : ''}`} onClick={() => { onSelect(x.id); setSel(x.pickDay != null ? x.pickDay - s.day : 4); setNight(x.night); }}>
-                <span className="dot" style={{ background: x.status === 'picked' ? '#4E7A2E' : x.pickDay != null ? '#C24A5E' : isAtRisk(x) ? '#E07A3F' : isReady(x) ? '#D9A441' : x.status === 'ripening' ? '#8A8172' : '#3A3128' }} />
-                {x.short}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="chips">
+          {s.blocks.map((x) => (
+            <button key={x.id} className={`chip${x.id === b.id ? ' on' : ''}`} onClick={() => { onSelect(x.id); setSel(x.pickDay != null ? x.pickDay - s.day : 4); setNight(x.night); setConfirmReplant(false); }}>
+              <span className="dot" style={{ background: x.status === 'replanting' ? '#8FA862' : x.status === 'picked' ? '#4E7A2E' : x.pickDay != null ? '#C24A5E' : isAtRisk(x) ? '#E07A3F' : isReady(x) ? '#D9A441' : x.status === 'ripening' ? '#8A8172' : '#3A3128' }} />
+              {x.short}
+            </button>
+          ))}
+        </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           <h1 className="title" style={{ fontSize: 28 }}>{b.name}</h1>
           <span style={{ fontSize: 13, color: 'var(--muted)' }}>
-            {b.varietal} · {b.acres} ac · ~{Math.round(expectedTons(b))} tons
+            {b.varietal} · {b.acres} ac{b.status === 'replanting' ? ` · first crop ${b.replantReadyYear}` : ` · ~${Math.round(expectedTons(b))} tons`}
           </span>
         </div>
         {ripening ? (
@@ -139,13 +141,46 @@ export function Harvest({ s, blockId, onBack, onSelect, onSchedule, onCancel }: 
             <span className="lbl">Status</span>
             <span style={{ fontSize: 16, fontWeight: 600 }}>{blockCondition(s, b).replace(/^./, (c) => c.toUpperCase())}</span>
             <span className="sub">
-              {b.status === 'picked'
-                ? `The ${shortVarietal(b.varietal)} is in the winery. Follow it in the Cellar.`
-                : b.status === 'growing'
-                  ? 'Veraison starts in late summer. After that you can watch sugar, acid and seeds ripen here and choose your pick day.'
-                  : 'The vines rest until budbreak in early March.'}
+              {b.status === 'replanting'
+                ? `Young Cabernet Sauvignon vines are establishing in ${b.name}. First harvest expected in ${b.replantReadyYear}.`
+                : b.status === 'picked'
+                  ? `The ${shortVarietal(b.varietal)} is in the winery. Follow it in the Cellar.`
+                  : b.status === 'growing'
+                    ? 'Veraison starts in late summer. After that you can watch sugar, acid and seeds ripen here and choose your pick day.'
+                    : 'The vines rest until budbreak in early March.'}
             </span>
             {d != null && <span className="sub">About {d} days to ripe.</span>}
+          </div>
+        )}
+        {canReplant && (
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span className="lbl">Vineyard</span>
+            <span style={{ fontSize: 15, fontWeight: 600 }}>Replant with Cabernet Sauvignon</span>
+            <span className="sub">
+              Pull out {b.varietal} across {b.acres} ac and plant Cabernet Sauvignon ({fmtMoney(rCost)}). Young vines establish through next year; first Cab harvest in {rYear}.
+              {b.status === 'ripening' ? ' Replanting now forfeits this season’s crop.' : ''}
+            </span>
+            {confirmReplant ? (
+              <div className="grid2">
+                <button
+                  className="btn wine small"
+                  disabled={s.cash < rCost}
+                  onClick={() => {
+                    setConfirmReplant(false);
+                    onReplant(b.id);
+                  }}
+                >
+                  Confirm · {fmtMoney(rCost)}
+                </button>
+                <button className="btn ghost small" onClick={() => setConfirmReplant(false)}>
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button className="btn ghost small" disabled={s.cash < rCost} onClick={() => setConfirmReplant(true)}>
+                Replant to Cab Sauvignon · {fmtMoney(rCost)}
+              </button>
+            )}
           </div>
         )}
       </div>

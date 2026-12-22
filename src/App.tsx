@@ -3,7 +3,7 @@ import './styles.css';
 import { bottleLot, blendInto, counterFutures, pressLot, releaseLot, sellBulk, sellLibrary, tasteLot, type Allocation } from './engine/cellar';
 import { EVENTS, resolveEvent } from './engine/events';
 import { fmtMoney } from './engine/format';
-import { addTank, cancelPick, endTurn, expandBarrels, load, newGame, save, schedulePick } from './engine/game';
+import { addTank, cancelPick, endTurn, expandBarrels, load, newGame, replantCab, save, schedulePick } from './engine/game';
 import { acceptFutures } from './engine/cellar';
 import { nextRand } from './engine/rng';
 import type { GameState } from './engine/types';
@@ -181,6 +181,15 @@ export default function App() {
           onCancel={(id) => {
             act((d) => cancelPick(d, id));
             setToast('Pick cancelled.');
+          }}
+          onReplant={(id) => {
+            let msg = '';
+            act((d) => {
+              const err = replantCab(d, id);
+              const blk = d.blocks.find((x) => x.id === id);
+              msg = err ?? `Replanted ${blk?.name} with Cabernet Sauvignon. First crop ${blk?.replantReadyYear}.`;
+            });
+            setToast(msg);
           }}
         />
       )}

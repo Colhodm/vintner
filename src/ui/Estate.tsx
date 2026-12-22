@@ -31,7 +31,10 @@ function BlockPattern({ b, shape }: { b: Block; shape: Shape }) {
   let leaf = '#6A8742';
   let fruit: string[] = [];
   let r = 0;
-  if (b.status === 'dormant') {
+  if (b.status === 'replanting') {
+    soil = '#9E7448';
+    leaf = '#7E9A54';
+  } else if (b.status === 'dormant') {
     soil = '#A98456';
     leaf = '#7A5A3A';
   } else if (b.status === 'picked') {
@@ -46,7 +49,7 @@ function BlockPattern({ b, shape }: { b: Block; shape: Shape }) {
     fruit = red ? (ready ? ['#4B1F3A', '#5E2748'] : ['#5A2546']) : ready ? ['#D8C860', '#CDBB50'] : ['#B8B860'];
     r = w * (ready ? 0.165 : 0.14);
   }
-  const lw = b.status === 'dormant' ? w * 0.2 : stripe;
+  const lw = b.status === 'dormant' ? w * 0.2 : b.status === 'replanting' ? w * 0.24 : stripe;
   return (
     <pattern id={id} width={w} height={h} patternUnits="userSpaceOnUse" patternTransform={`rotate(${rot})`}>
       <rect width={w} height={h} fill={soil} />
@@ -63,6 +66,7 @@ function BlockPattern({ b, shape }: { b: Block; shape: Shape }) {
 }
 
 function tagInfo(s: GameState, b: Block): { dot: string; text: string; check?: boolean } {
+  if (b.status === 'replanting') return { dot: '#8FA862', text: `${b.short} · young Cab` };
   if (b.status === 'picked') return { dot: '', text: b.short, check: true };
   if (b.status === 'dormant') return { dot: '#8A7A66', text: b.short };
   if (b.status === 'growing') return { dot: '#6A8742', text: b.short };
